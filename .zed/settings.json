@@ -1,0 +1,36 @@
+{
+    "languages": {
+        "Python": {
+            "format_on_save": "on",
+            "formatter": {
+                "language_server": {
+                    "name": "ruff",
+                },
+            },
+        },
+    },
+    "lsp": {
+        "ruff": {
+            "initialization_options": {
+                "settings": {
+                    "lint": {
+                        "enable": true,
+                    },
+                },
+            },
+        },
+        "pyright": {
+            "settings": {
+                "python": {
+                    "pythonPath": ".venv/bin/python",
+                },
+                "pyright": {
+                    "disableOrganizeImports": true,
+                },
+                "python.analysis": {
+                    "typeCheckingMode": "standard",
+                },
+            },
+        },
+    },
+}
