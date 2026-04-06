@@ -1,0 +1,17 @@
+[project]
+name = "laser.proto"
+version = "0.1.0"
+description = "prototype features for LASER"
+readme = "README.md"
+authors = [
+    { name = "Christopher Lorton", email = "christopher.lorton@gatesfoundation.org" }
+]
+requires-python = ">=3.10"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.10.0,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "laser.proto"
