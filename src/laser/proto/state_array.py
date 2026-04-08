@@ -1,17 +1,29 @@
 import numpy as np
 
 
-class StateArray2A(np.ndarray):
-    def __new__(cls, input_array, states):
-        arr = np.asarray(input_array)
-        if arr.ndim != 2:
-            raise ValueError("TrackedArray must be 2-D")
-        if len(states) != arr.shape[0]:
-            raise ValueError("len(states) must match shape[0]")
+class StateArray2(np.ndarray):
+    def __new__(cls, states: list[str], states_dim: int, input_array: np.ndarray | None = None, dims: int | tuple[int, ...] | None = None, dtype=np.int32, default=0):
 
-        obj = arr.view(cls)
-        obj._states = tuple(states)
-        obj._state_to_index = {state: i for i, state in enumerate(states)}
+        if (input_array is not None) and (dims is not None):
+            raise ValueError("specify either input_array or dims, but not both")
+
+        if (input_array is None) and (dims is None):
+            raise ValueError("must specify either input_array or dims")
+
+        if states_dim < 0:
+            raise ValueError(f"states_dim must be >= 0, got {states_dim}")
+
+        dims = dims or input_array.shape
+
+        if states_dim > len(dims):
+            raise ValueError(f"states_dim must be between 0 and {len(dims)}, got {states_dim}")
+
+        if len(states) != dims[states_dim]:
+            raise ValueError(f"Number of states {len(states)} does not match array states dimension {dims[states_dim]}.")
+
+        if input_array is None:
+            input_array = np.full(dims, default, dtype=dtype)
+        arr = np.asarray(input_array)
 
         for state in states:
             if not state.isidentifier():
@@ -19,28 +31,31 @@ class StateArray2A(np.ndarray):
             if hasattr(np.ndarray, state):
                 raise ValueError(f"State name collides with ndarray attribute: {state!r}")
 
+        obj = arr.view(cls)
+        obj._states = tuple(states)
+
+        def get_indexing(value, dimension, count):
+            return tuple([slice(None) for i in range(dimension)] + [value] + [slice(None) for i in range(dimension+1, count)])
+
+        obj._state_to_view = {state : obj.view(np.ndarray)[get_indexing(i, states_dim, len(dims))] for i, state in enumerate(states)}
+
         return obj
 
     def __array_finalize__(self, obj):
         if obj is None:
             return
         self._states = getattr(obj, "_states", None)
-        self._state_to_index = getattr(obj, "_state_to_index", None)
+        self._state_to_view = getattr(obj, "_state_to_view", None)
 
         return
 
-    def _row_view(self, state):
-        # clorton mapping = object.__getattribute__(self, "_state_to_index")
-        # clorton i = mapping[state]
-        i = self._state_to_index[state]
-        # plain ndarray view into the same memory
-        return self.view(np.ndarray)[i, :]
-
     def __getattr__(self, name):
         # only called if regular attribute lookup fails
-        mapping = getattr(self, "_state_to_index", None)
+
+        mapping = getattr(self, "_state_to_view", None)
         if mapping is not None and name in mapping:
-            return self._row_view(name)
+            return mapping[name]
+
         return object.__getattribute__(self, name)
 
     def __setattr__(self, name, value):
@@ -49,9 +64,9 @@ class StateArray2A(np.ndarray):
             object.__setattr__(self, name, value)
             return
 
-        mapping = getattr(self, "_state_to_index", None)
+        mapping = getattr(self, "_state_to_view", None)
         if mapping is not None and name in mapping:
-            row = self._row_view(name)
+            row = mapping[name]
             row[...] = value
             return
 
@@ -60,10 +75,7 @@ class StateArray2A(np.ndarray):
         return
 
     def __getitem__(self, key):
-        out = super().__getitem__(key)
-        if isinstance(out, StateArray2A):
-            return out.view(np.ndarray)
-        return out
+        return self.view(np.ndarray)[key]
 
     @property
     def states(self):
